@@ -1,25 +1,32 @@
-from ulauncher.api.client.Extension import Extension
-from ulauncher.api.client.EventListener import EventListener
-from ulauncher.api.shared.event import KeywordQueryEvent, ItemEnterEvent
-from ulauncher.api.shared.item.ExtensionResultItem import ExtensionResultItem
-from ulauncher.api.shared.action.RenderResultListAction import RenderResultListAction
-from ulauncher.api.shared.action.HideWindowAction import HideWindowAction
+import shutil
 import subprocess
+
+from ulauncher.api import Extension, Result, effects
 
 
 class TurnOffScreen(Extension):
+    def on_input(self, query, trigger_id):
+        return [
+            Result(
+                name="Apagar pantalla",
+                description="Sin suspender ni cerrar la sesión",
+                actions={"screen-off": {"name": "Apagar pantalla"}},
+            )
+        ]
 
-    def __init__(self):
-        super(TurnOffScreen, self).__init__()
-        self.subscribe(KeywordQueryEvent, KeywordQueryEventListener())
+    def on_result_activation(self, action_id, result):
+        if action_id != "screen-off":
+            return effects.do_nothing()
+
+        if not shutil.which("kscreen-doctor"):
+            self.notify("No se encontró kscreen-doctor (paquete libkscreen).")
+            return effects.do_nothing()
+
+        subprocess.Popen(
+            ["/bin/sh", "-c", "sleep 1; exec kscreen-doctor --dpms off"]
+        )
+        return effects.close_window()
 
 
-class KeywordQueryEventListener(EventListener):
-
-    def on_event(self, event, extension):
-        subprocess.Popen('xset dpms force off', shell=True)
-        return HideWindowAction()
-
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     TurnOffScreen().run()
